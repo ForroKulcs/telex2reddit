@@ -1,0 +1,45 @@
+name: "Collect Telex: techtud"
+
+on:
+  workflow_dispatch:
+    inputs:
+      perPage:
+        description: perPage
+        required: true
+        default: "50"
+        type: choice
+        options:
+          - "1"
+          - "5"
+          - "10"
+          - "25"
+          - "50"
+          - "100"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: collect-telex
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Collect Telex techtud articles into CSV
+        run: python3 collector/collect_telex.py --rovat techtud --perPage ${{ inputs.perPage }} --expected-title "Techtud"
+
+      - name: Commit updated table
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add collector/data/telex.hu.csv collector/data/r_telex.csv collector/data/r_hungariannews.csv
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "chore: update Telex article tables [skip ci]"
+            git push
+          fi

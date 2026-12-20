@@ -13,12 +13,6 @@ from email.utils import parsedate_to_datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-FEEDS = [
-	{
-		"name": "rss",
-		"url": "https://telex.hu/rss",
-	},
-]
 BASE = Path(__file__).resolve().parent
 FILES = Path(os.environ.get("TELEX_DATA_DIR", BASE / "data"))
 MAIN_TABLE = FILES / "telex.hu.csv"
@@ -83,7 +77,22 @@ def parse_pubdate(raw: str) -> str:
 	except Exception:
 		return raw
 
-def fetch_feed(url: str) -> bytes:
+def feed_url(rovat: str | None, per_page: int | None) -> str:
+	if rovat:
+		filters = json.dumps(
+			{"superTagSlugs": [rovat], "parentId": ["null"]},
+			separators=(",", ":"),
+		)
+		query = {"filters": filters}
+		url = "https://telex.hu/rss/archivum"
+	else:
+		query = {}
+		url = "https://telex.hu/rss"
+	if per_page is not None:
+		query["perPage"] = per_page
+	return f"{url}?{urllib.parse.urlencode(query)}" if query else url
+
+def fetch_feed(url: str, per_page: int | None) -> bytes:
 	req = urllib.request.Request(
 		url,
 		headers={
@@ -91,11 +100,38 @@ def fetch_feed(url: str) -> bytes:
 			"Accept": "application/rss+xml, application/xml, text/xml",
 		},
 	)
-	with urllib.request.urlopen(req, timeout=30) as resp:
-		return resp.read()
+	try:
+		with urllib.request.urlopen(req, timeout=30) as resp:
+			return resp.read()
+	except urllib.error.HTTPError as exc:
+		body = exc.read().decode("utf-8", errors="ignore")
+		match = re.search(r"<title>(.*?)</title>", body, flags=re.I | re.S)
+		title = " ".join(match.group(1).split()) if match else exc.reason
+		hint = "; perPage may be too large, try a smaller --perPage" if per_page is not None else ""
+		raise ValueError(f"HTTP {exc.code} {title} for {url}{hint}") from exc
 
-def parse_items(xml_bytes: bytes):
-	root = ET.fromstring(xml_bytes)
+def normalize_title(raw: str) -> str:
+	title = " ".join((raw or "").split())
+	prefix = "Telex RSS:"
+	return title[len(prefix):].strip() if title.startswith(prefix) else title
+
+def parse_items(xml_bytes: bytes, per_page: int | None, expected_title: str | None = None):
+	try:
+		root = ET.fromstring(xml_bytes)
+	except ET.ParseError as exc:
+		text = xml_bytes[:2000].decode("utf-8", errors="ignore")
+		match = re.search(r"<title>(.*?)</title>", text, flags=re.I | re.S)
+		snippet = " ".join(match.group(1).split()) if match else " ".join(text[:200].split())
+		hint = "; perPage may be too large, try a smaller --perPage" if per_page is not None else ""
+		raise ValueError(f"response is not RSS XML: {snippet!r}{hint}") from exc
+	if expected_title is not None:
+		channel = root.find("channel")
+		actual = normalize_title(channel.findtext("title", default="") if channel is not None else "")
+		if actual != normalize_title(expected_title):
+			raise ValueError(
+				f"unexpected feed title {actual!r}, expected {normalize_title(expected_title)!r}; "
+				"the rovat slug may be unknown and Telex returned another feed"
+			)
 	items = []
 	for item in root.iter("item"):
 		title = (item.findtext("title", default="") or "").strip()
@@ -212,9 +248,12 @@ def ensure_sub_row(subs, subreddit, url, stamp):
 def main() -> int:
 	ap = argparse.ArgumentParser()
 	ap.add_argument("--input", help="Read RSS XML from a local file instead of fetching (for tests/imports)")
-	ap.add_argument("--feed", choices=[f["name"] for f in FEEDS],
-					help="Only collect this feed (with --input, which feed the file represents)")
+	ap.add_argument("--rovat", help="Collect only this rovat (superTagSlug) from the archivum feed")
+	ap.add_argument("--expected-title", help="Expected channel title, with or without the 'Telex RSS: ' prefix")
+	ap.add_argument("--perPage", type=int, dest="per_page", help="perPage query parameter; omitted from the URL if not given")
 	args = ap.parse_args()
+	if args.per_page is not None and args.per_page < 1:
+		ap.error("--perPage must be a positive integer")
 
 	LOCK.parent.mkdir(parents=True, exist_ok=True)
 	lock_fh = LOCK.open("w")
@@ -227,28 +266,27 @@ def main() -> int:
 	stamp = now_iso()
 	collected = []
 	errors = []
-	feeds = [f for f in FEEDS if not args.feed or f["name"] == args.feed]
-	for feed in feeds:
-		try:
-			xml_bytes = Path(args.input).read_bytes() if args.input else fetch_feed(feed["url"])
-			items = parse_items(xml_bytes)
-			if not items:
-				raise ValueError("feed contained no items with title+link")
-			collected.extend((feed, item) for item in items)
-		except Exception as exc:
-			errors.append({"feed": feed["name"], "error": f"{type(exc).__name__}: {exc}"})
+	feed = feed_url(args.rovat, args.per_page)
+	try:
+		xml_bytes = Path(args.input).read_bytes() if args.input else fetch_feed(feed, args.per_page)
+		collected = parse_items(xml_bytes, args.per_page, args.expected_title)
+		if not collected:
+			raise ValueError("feed contained no items with title+link")
+	except Exception as exc:
+		errors.append({"rovat": args.rovat, "perPage": args.per_page, "url": feed,
+					   "error": f"{type(exc).__name__}: {exc}"})
 	if errors and not collected:
 		LOG.parent.mkdir(parents=True, exist_ok=True)
 		with LOG.open("a", encoding="utf-8") as fh:
 			for err in errors:
-				fh.write(f"{stamp} ERROR feed={err['feed']} {err['error']}\n")
+				fh.write(f"{stamp} ERROR rovat={err['rovat']} perPage={err['perPage']} {err['error']}\n")
 		print(json.dumps({"errors": errors}, ensure_ascii=False))
 		return 1
 
 	main_rows, subs = load_tables()
 	new_count = 0
 	updated_titles = []
-	for feed, item in collected:
+	for item in collected:
 		url = item["telex_url"]
 		if url not in main_rows:
 			main_rows[url] = {
@@ -302,6 +340,10 @@ def main() -> int:
 	}
 	summary = {
 		"checked_at": stamp,
+		"rovat": args.rovat,
+		"perPage": args.per_page,
+		"expected_title": args.expected_title,
+		"feed_url": feed,
 		"feed_items": len(collected),
 		"errors": errors,
 		"new": new_count,

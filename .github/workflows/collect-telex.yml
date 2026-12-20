@@ -1,10 +1,23 @@
-name: Collect Telex articles
+name: Collect Telex
 
 on:
   schedule:
     # Hourly, off the top of the hour (GitHub cron is UTC and best-effort).
     - cron: "17 * * * *"
   workflow_dispatch:
+    inputs:
+      perPage:
+        description: perPage
+        required: true
+        default: "50"
+        type: choice
+        options:
+          - "1"
+          - "5"
+          - "10"
+          - "25"
+          - "50"
+          - "100"
 
 permissions:
   contents: write
@@ -20,7 +33,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Collect Telex articles into CSV
-        run: python3 collector/collect_telex.py
+        run: python3 collector/collect_telex.py --perPage ${{ inputs.perPage || '50' }} --expected-title "Legfrissebb"
 
       - name: Commit updated table
         run: |
