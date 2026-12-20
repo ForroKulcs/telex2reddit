@@ -40,6 +40,16 @@ SUB_FIELDS = [
 	"post_error_count",
 	"last_error",
 ]
+def annotate(level: str, message: str) -> None:
+	if os.environ.get("GITHUB_ACTIONS") == "true":
+		escaped = message.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+		print(f"::{level}::{escaped}", flush=True)
+
+def step_summary(lines: list[str]) -> None:
+	path = os.environ.get("GITHUB_STEP_SUMMARY")
+	if path:
+		with open(path, "a", encoding="utf-8") as fh:
+			fh.write("\n".join(lines) + "\n")
 
 def now_iso() -> str:
 	return datetime.now(TZ).isoformat(timespec="seconds")
@@ -286,6 +296,9 @@ def main() -> int:
 		with LOG.open("a", encoding="utf-8") as fh:
 			for err in errors:
 				fh.write(f"{stamp} ERROR rovat={err['rovat']} perPage={err['perPage']} {err['error']}\n")
+		for err in errors:
+			annotate("error", f"rovat={err['rovat']} perPage={err['perPage']} {err['error']} ({err['url']})")
+		step_summary(["### Telex collector", "", *[f"- ❌ rovat={e['rovat']} perPage={e['perPage']}: {e['error']}" for e in errors]])
 		print(json.dumps({"errors": errors}, ensure_ascii=False))
 		return 1
 
@@ -379,6 +392,18 @@ def main() -> int:
 					 f"published_at={entry['published_at']!r} "
 					 f"reason={entry['reason']}; kept out of posting queues, "
 					 f"manual review needed\n")
+	for warning in warnings:
+		annotate("warning", f"{warning} (rovat={args.rovat}, perPage={args.per_page})")
+	for entry in invalid:
+		annotate("warning", f"invalid_published_at {entry['telex_url']} published_at={entry['published_at']!r} {entry['reason']}; manual review needed")
+	step_summary([
+		"### Telex collector", "",
+		f"- rovat: {args.rovat or 'main feed'}, perPage: {args.per_page}, feed items: {len(collected)}",
+		f"- new: {new_count}, pruned: {len(pruned)}, title updates: {len(updated_titles)}, total: {len(ordered)}",
+		f"- pending: r/telex {pending['r/telex']}, r/hungariannews {pending['r/hungariannews']}",
+		*[f"- ⚠️ {w}" for w in warnings],
+		*[f"- ⚠️ invalid_published_at {e['telex_url']}: {e['reason']}" for e in invalid],
+	])
 	print(json.dumps(summary, ensure_ascii=False))
 	return 0
 
