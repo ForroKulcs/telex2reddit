@@ -271,12 +271,13 @@ def main() -> int:
 	stamp = now_iso()
 	collected = []
 	errors = []
+	warnings = []
 	feed = feed_url(args.rovat, args.per_page)
 	try:
 		xml_bytes = Path(args.input).read_bytes() if args.input else fetch_feed(feed, args.per_page)
 		collected = parse_items(xml_bytes, args.per_page, args.expected_title)
 		if not collected:
-			raise ValueError("feed contained no items with title+link")
+			warnings.append("feed contained no items with title+link")
 	except Exception as exc:
 		errors.append({"rovat": args.rovat, "perPage": args.per_page, "url": feed,
 					   "error": f"{type(exc).__name__}: {exc}"})
@@ -351,6 +352,7 @@ def main() -> int:
 		"feed_url": feed,
 		"feed_items": len(collected),
 		"errors": errors,
+		"warnings": warnings,
 		"new": new_count,
 		"pruned": len(pruned),
 		"pruned_urls": pruned,
@@ -369,6 +371,8 @@ def main() -> int:
 				 f"pruned={len(pruned)} invalid_published_at={len(invalid)} "
 				 f"title_updates={len(updated_titles)} "
 				 f"total={len(ordered)} pending={pending}\n")
+		for warning in warnings:
+			fh.write(f"{stamp} WARNING {warning} rovat={args.rovat} perPage={args.per_page} url={feed}\n")
 		for entry in invalid:
 			fh.write(f"{stamp} WARNING invalid_published_at "
 					 f"url={entry['telex_url']} "
