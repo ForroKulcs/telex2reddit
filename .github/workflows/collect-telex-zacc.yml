@@ -9,6 +9,7 @@ on:
         default: "50"
         type: choice
         options:
+          - ""
           - "1"
           - "5"
           - "10"
@@ -30,7 +31,12 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Collect Telex zacc articles into CSV
-        run: python3 collector/collect_telex.py --rovat zacc --perPage ${{ inputs.perPage }} --expected-title "Zacc"
+        run: |
+          if [ -n "${{ inputs.perPage }}" ]; then
+            python3 collector/collect_telex.py --rovat zacc --perPage ${{ inputs.perPage }} --expected-title "Zacc"
+          else
+            python3 collector/collect_telex.py --rovat zacc --expected-title "Zacc"
+          fi
 
       - name: Commit updated table
         run: |

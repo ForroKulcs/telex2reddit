@@ -9,6 +9,7 @@ on:
         default: "50"
         type: choice
         options:
+          - ""
           - "1"
           - "5"
           - "10"
@@ -30,7 +31,12 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Collect Telex tamogatott-tartalom articles into CSV
-        run: python3 collector/collect_telex.py --rovat tamogatott-tartalom --perPage ${{ inputs.perPage }} --expected-title "Támogatott tartalom"
+        run: |
+          if [ -n "${{ inputs.perPage }}" ]; then
+            python3 collector/collect_telex.py --rovat tamogatott-tartalom --perPage ${{ inputs.perPage }} --expected-title "Támogatott tartalom"
+          else
+            python3 collector/collect_telex.py --rovat tamogatott-tartalom --expected-title "Támogatott tartalom"
+          fi
 
       - name: Commit updated table
         run: |

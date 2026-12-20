@@ -9,6 +9,7 @@ on:
         default: "50"
         type: choice
         options:
+          - ""
           - "1"
           - "5"
           - "10"
@@ -30,7 +31,12 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Collect Telex tarsadalmi-celu-reklam articles into CSV
-        run: python3 collector/collect_telex.py --rovat tarsadalmi-celu-reklam --perPage ${{ inputs.perPage }} --expected-title "Társadalmi célú reklám"
+        run: |
+          if [ -n "${{ inputs.perPage }}" ]; then
+            python3 collector/collect_telex.py --rovat tarsadalmi-celu-reklam --perPage ${{ inputs.perPage }} --expected-title "Társadalmi célú reklám"
+          else
+            python3 collector/collect_telex.py --rovat tarsadalmi-celu-reklam --expected-title "Társadalmi célú reklám"
+          fi
 
       - name: Commit updated table
         run: |

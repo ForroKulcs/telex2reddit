@@ -9,6 +9,7 @@ on:
         default: "50"
         type: choice
         options:
+          - ""
           - "1"
           - "5"
           - "10"
@@ -30,7 +31,12 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Collect Telex after articles into CSV
-        run: python3 collector/collect_telex.py --rovat after --perPage ${{ inputs.perPage }} --expected-title "After"
+        run: |
+          if [ -n "${{ inputs.perPage }}" ]; then
+            python3 collector/collect_telex.py --rovat after --perPage ${{ inputs.perPage }} --expected-title "After"
+          else
+            python3 collector/collect_telex.py --rovat after --expected-title "After"
+          fi
 
       - name: Commit updated table
         run: |

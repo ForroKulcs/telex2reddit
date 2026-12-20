@@ -9,6 +9,7 @@ on:
         default: "50"
         type: choice
         options:
+          - ""
           - "1"
           - "5"
           - "10"
@@ -30,7 +31,12 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Collect Telex foto articles into CSV
-        run: python3 collector/collect_telex.py --rovat foto --perPage ${{ inputs.perPage }} --expected-title "Fotó"
+        run: |
+          if [ -n "${{ inputs.perPage }}" ]; then
+            python3 collector/collect_telex.py --rovat foto --perPage ${{ inputs.perPage }} --expected-title "Fotó"
+          else
+            python3 collector/collect_telex.py --rovat foto --expected-title "Fotó"
+          fi
 
       - name: Commit updated table
         run: |

@@ -9,6 +9,7 @@ on:
         default: "50"
         type: choice
         options:
+          - ""
           - "1"
           - "5"
           - "10"
@@ -30,7 +31,12 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Collect Telex pr-cikk articles into CSV
-        run: python3 collector/collect_telex.py --rovat pr-cikk --perPage ${{ inputs.perPage }} --expected-title "PR-cikk"
+        run: |
+          if [ -n "${{ inputs.perPage }}" ]; then
+            python3 collector/collect_telex.py --rovat pr-cikk --perPage ${{ inputs.perPage }} --expected-title "PR-cikk"
+          else
+            python3 collector/collect_telex.py --rovat pr-cikk --expected-title "PR-cikk"
+          fi
 
       - name: Commit updated table
         run: |

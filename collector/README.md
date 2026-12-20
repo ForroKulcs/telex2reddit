@@ -8,7 +8,7 @@ formában tárolódnak: a `telex_url`-ről le van vágva a `https://telex.hu/`
 prefix, a `reddit_url`-ről a subreddit-prefix.
 
 Az ütemezett „Collect Telex” workflow óránként a fő feedet kérdezi le:
-`https://telex.hu/rss?perPage=50`. Ebben minden benne van: magyar és angol
+`https://telex.hu/rss` (perPage nélkül; a `?perPage=` változatot a WAF GitHubról kihívja). Ebben minden benne van: magyar és angol
 cikkek, közlemények is. Az angol cikkeket az `english/` URL-előtagról
 ismeri fel; azok r/telex-re és r/hungariannews-re is bekerülnek, a
 magyarok csak r/telex-re.
@@ -16,7 +16,9 @@ magyarok csak r/telex-re.
 Emellett minden rovathoz külön, csak kézzel indítható workflow tartozik
 (`collect-telex-<rovat>.yml`), amely az archivum feedet kérdezi le az adott
 rovat `superTagSlug`-jával. A `perPage` minden workflow-ban comboboxból
-választható (1, 5, 10, 25, 50, 100), alapértelmezetten 50. Minden workflow
+választható (üres, 1, 5, 10, 25, 50, 100); üres választásnál a paraméter
+kimarad az URL-ből. Rovat-workflow-knál az alapértelmezés 50, a fő
+workflow-nál az üres. Minden workflow
 átadja a várt feedcímet is (`--expected-title`, pl. `Legfrissebb`,
 `Gazdaság`): ha a kapott csatornacím nem egyezik, a futás hibával leáll és
 a táblákhoz nem nyúl — így egy ismeretlen rovat-slug nem tudja csendben a
