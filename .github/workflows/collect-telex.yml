@@ -1,0 +1,35 @@
+name: Collect Telex articles
+
+on:
+  schedule:
+    # Hourly, off the top of the hour (GitHub cron is UTC and best-effort).
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: collect-telex
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Collect Telex articles into CSV
+        run: python3 collector/collect_telex.py
+
+      - name: Commit updated table
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add collector/data/telex.hu.csv collector/data/r_telex.csv collector/data/r_hungariannews.csv
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "chore: update Telex article tables [skip ci]"
+            git push
+          fi
