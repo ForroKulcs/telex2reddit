@@ -9,7 +9,7 @@ on:
         default: "50"
         type: choice
         options:
-          - ""
+          - "none"
           - "1"
           - "5"
           - "10"
@@ -32,7 +32,7 @@ jobs:
 
       - name: Collect Telex direkt36 articles into CSV
         run: |
-          if [ -n "${{ inputs.perPage }}" ]; then
+          if [ -n "${{ inputs.perPage }}" ] && [ "${{ inputs.perPage }}" != "none" ]; then
             python3 collector/collect_telex.py --rovat direkt36 --perPage ${{ inputs.perPage }} --expected-title "Direkt36"
           else
             python3 collector/collect_telex.py --rovat direkt36 --expected-title "Direkt36"

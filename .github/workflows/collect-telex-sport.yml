@@ -9,7 +9,7 @@ on:
         default: "50"
         type: choice
         options:
-          - ""
+          - "none"
           - "1"
           - "5"
           - "10"
@@ -32,7 +32,7 @@ jobs:
 
       - name: Collect Telex sport articles into CSV
         run: |
-          if [ -n "${{ inputs.perPage }}" ]; then
+          if [ -n "${{ inputs.perPage }}" ] && [ "${{ inputs.perPage }}" != "none" ]; then
             python3 collector/collect_telex.py --rovat sport --perPage ${{ inputs.perPage }} --expected-title "Sport"
           else
             python3 collector/collect_telex.py --rovat sport --expected-title "Sport"

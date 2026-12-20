@@ -9,7 +9,7 @@ on:
         default: "50"
         type: choice
         options:
-          - ""
+          - "none"
           - "1"
           - "5"
           - "10"
@@ -32,7 +32,7 @@ jobs:
 
       - name: Collect Telex vesezo articles into CSV
         run: |
-          if [ -n "${{ inputs.perPage }}" ]; then
+          if [ -n "${{ inputs.perPage }}" ] && [ "${{ inputs.perPage }}" != "none" ]; then
             python3 collector/collect_telex.py --rovat vesezo --perPage ${{ inputs.perPage }} --expected-title "Veséző"
           else
             python3 collector/collect_telex.py --rovat vesezo --expected-title "Veséző"

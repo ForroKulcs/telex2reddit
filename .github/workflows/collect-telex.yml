@@ -9,10 +9,10 @@ on:
       perPage:
         description: perPage
         required: true
-        default: ""
+        default: "none"
         type: choice
         options:
-          - ""
+          - "none"
           - "1"
           - "5"
           - "10"
@@ -35,7 +35,7 @@ jobs:
 
       - name: Collect Telex articles into CSV
         run: |
-          if [ -n "${{ inputs.perPage }}" ]; then
+          if [ -n "${{ inputs.perPage }}" ] && [ "${{ inputs.perPage }}" != "none" ]; then
             python3 collector/collect_telex.py --perPage ${{ inputs.perPage }} --expected-title "Legfrissebb"
           else
             python3 collector/collect_telex.py --expected-title "Legfrissebb"

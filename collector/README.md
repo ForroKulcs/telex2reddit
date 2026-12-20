@@ -16,9 +16,9 @@ magyarok csak r/telex-re.
 Emellett minden rovathoz külön, csak kézzel indítható workflow tartozik
 (`collect-telex-<rovat>.yml`), amely az archivum feedet kérdezi le az adott
 rovat `superTagSlug`-jával. A `perPage` minden workflow-ban comboboxból
-választható (üres, 1, 5, 10, 25, 50, 100); üres választásnál a paraméter
+választható (none, 1, 5, 10, 25, 50, 100); none választásnál a paraméter
 kimarad az URL-ből. Rovat-workflow-knál az alapértelmezés 50, a fő
-workflow-nál az üres. Minden workflow
+workflow-nál a none. Minden workflow
 átadja a várt feedcímet is (`--expected-title`, pl. `Legfrissebb`,
 `Gazdaság`): ha a kapott csatornacím nem egyezik, a futás hibával leáll és
 a táblákhoz nem nyúl — így egy ismeretlen rovat-slug nem tudja csendben a
