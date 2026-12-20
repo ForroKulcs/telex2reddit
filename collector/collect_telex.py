@@ -107,7 +107,12 @@ def fetch_feed(url: str, per_page: int | None) -> bytes:
 		body = exc.read().decode("utf-8", errors="ignore")
 		match = re.search(r"<title>(.*?)</title>", body, flags=re.I | re.S)
 		title = " ".join(match.group(1).split()) if match else exc.reason
-		hint = "; perPage may be too large, try a smaller --perPage" if per_page is not None else ""
+		if exc.code == 403:
+			hint = "; this is a WAF/bot check, not a perPage problem"
+		elif exc.code == 503 and per_page is not None:
+			hint = "; perPage may be too large, try a smaller --perPage"
+		else:
+			hint = ""
 		raise ValueError(f"HTTP {exc.code} {title} for {url}{hint}") from exc
 
 def normalize_title(raw: str) -> str:

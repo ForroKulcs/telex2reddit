@@ -7,11 +7,22 @@ frissül, így posztoláskor a legfrissebb cím használható. A posztolási
 formában tárolódnak: a `telex_url`-ről le van vágva a `https://telex.hu/`
 prefix, a `reddit_url`-ről a subreddit-prefix.
 
-Egyetlen feedet kérdez le óránként: a fő feedet, `https://telex.hu/rss`
-(paraméter nélkül, 50 cikk). Ebben minden benne van: magyar és angol
+Az ütemezett „Collect Telex” workflow óránként a fő feedet kérdezi le:
+`https://telex.hu/rss?perPage=50`. Ebben minden benne van: magyar és angol
 cikkek, közlemények is. Az angol cikkeket az `english/` URL-előtagról
 ismeri fel; azok r/telex-re és r/hungariannews-re is bekerülnek, a
 magyarok csak r/telex-re.
+
+Emellett minden rovathoz külön, csak kézzel indítható workflow tartozik
+(`collect-telex-<rovat>.yml`), amely az archivum feedet kérdezi le az adott
+rovat `superTagSlug`-jával. A `perPage` minden workflow-ban comboboxból
+választható (1, 5, 10, 25, 50, 100), alapértelmezetten 50. Minden workflow
+átadja a várt feedcímet is (`--expected-title`, pl. `Legfrissebb`,
+`Gazdaság`): ha a kapott csatornacím nem egyezik, a futás hibával leáll és
+a táblákhoz nem nyúl — így egy ismeretlen rovat-slug nem tudja csendben a
+fő feedet beimportálni. Túl nagy `perPage` esetén a Telex hibalapot ad
+XML helyett; ezt a gyűjtő felismeri, és szintén hibával, a táblák
+módosítása nélkül áll le.
 
 ## Táblák (`data/`)
 
@@ -26,9 +37,7 @@ magyarok csak r/telex-re.
   subredditenként: `telex_url, inserted_at, reddit_url, posted_at,
   post_error_count, last_error`. Üres `reddit_url` = még nincs posztolva.
 
-A csomag a csomagoláskori állapottal van seedelve, a már posztolt cikkek
-Reddit-linkjeivel együtt. Új cikk automatikusan bekerül a megfelelő
-subreddit-táblákba is.
+Új cikk automatikusan bekerül a megfelelő subreddit-táblákba is.
 
 Retention: a 365 napnál régebben megjelent (`published_at`) cikkek
 törlődnek mindhárom táblából, attól függetlenül, hogy posztolva lettek-e
