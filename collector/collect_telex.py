@@ -3,6 +3,7 @@ import csv
 import fcntl
 import json
 import os
+import re
 import sys
 import urllib.parse
 import urllib.request
@@ -62,21 +63,13 @@ def canonical_url(raw: str) -> str:
 	return f"{path}?{qs}" if qs else path
 
 def is_english(url: str) -> bool:
-	return url.split("?", 1)[0].split("/", 1)[0] == "english"
+	return re.match(r"/*english\b", url) is not None
 
 def normalize_reddit_url(raw: str, subreddit: str) -> str:
 	value = (raw or "").strip()
-	for prefix in (
-		f"https://www.reddit.com/{subreddit}/",
-		f"https://old.reddit.com/{subreddit}/",
-		f"https://reddit.com/{subreddit}/",
-		f"www.reddit.com/{subreddit}/",
-		f"/{subreddit}/",
-		f"{subreddit}/",
-	):
-		if value.startswith(prefix):
-			return value[len(prefix):]
-	return value.lstrip("/")
+	pattern = rf"^(?:(?:https?:)?//)?(?:(?:[a-z0-9-]+\.)*reddit\.com/)?(?:/?{re.escape(subreddit)}/)?"
+	return re.sub(pattern, "", value, flags=re.I).lstrip("/")
+
 
 def parse_pubdate(raw: str) -> str:
 	raw = (raw or "").strip()
@@ -94,7 +87,7 @@ def fetch_feed(url: str) -> bytes:
 	req = urllib.request.Request(
 		url,
 		headers={
-			"User-Agent": "Szaniszlo-TelexCollector/1.0 (+Reddit link collection for moderator)",
+			"User-Agent": "TelexCollector/1.0",
 			"Accept": "application/rss+xml, application/xml, text/xml",
 		},
 	)
@@ -232,9 +225,9 @@ def main() -> int:
 		return 0
 
 	stamp = now_iso()
-	feeds = [f for f in FEEDS if not args.feed or f["name"] == args.feed]
 	collected = []
 	errors = []
+	feeds = [f for f in FEEDS if not args.feed or f["name"] == args.feed]
 	for feed in feeds:
 		try:
 			xml_bytes = Path(args.input).read_bytes() if args.input else fetch_feed(feed["url"])
